@@ -17,7 +17,7 @@ const FORMS = {
     alt: 'Already have an account? <a href="#/login">Log in</a>',
   },
   login: {
-    title: "Log in to your account",
+    title: "Log in",
     button: "Log in",
     autocomplete: "current-password",
     alt: 'New here? <a href="#/register">Create an account</a>',
