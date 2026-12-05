@@ -1,4 +1,6 @@
 
+name: campus-task-manager
+
 services:
   db:
     image: postgres:18-alpine
@@ -13,12 +15,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    ports:
+      - "5433:5432"
 
   backend:
     build: ./backend
     environment:
       DATABASE_URL: postgres://app:app_password@db:5432/auth
+      SESSION_SECRET: CampusManager-Local-Dev-Secret-2026-DoNotUseInProduction
       PORT: 3000
+    ports:
+      - "3000:3000"
     depends_on:
       db:
         condition: service_healthy
