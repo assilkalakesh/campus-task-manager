@@ -53,14 +53,14 @@ jobs:
           context: .
           file: ./Dockerfile.multistage
           push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/auth-app:frontend
+          tags: ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend
 
       - name: Build and push backend
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/auth-app:backend
+          tags: ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend
 
       - name: Stop containers
         if: always()
