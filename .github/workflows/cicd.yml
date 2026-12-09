@@ -74,12 +74,6 @@ jobs:
         with:
           driver: docker
 
-      - name: Build images inside Minikube
-        run: |
-          eval $(minikube docker-env)
-          docker build -f Dockerfile.multistage -t assilkalakesh/campus-task-manager:frontend .
-          docker build -t assilkalakesh/campus-task-manager:backend ./backend
-
       - name: Create namespace
         run: kubectl apply -f k8s/namespace.yaml
 
