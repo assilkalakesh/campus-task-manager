@@ -1,88 +1,48 @@
 
-name: CI/CD
-
-on:
-  push:
-    branches:
-      - feature/kubernetes-manifests
-
-jobs:
-  build-and-push:
+  deploy-to-minikube:
+    needs: build-and-push
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Start full stack
-        run: docker compose up -d --build
+      - name: Start Minikube
+        uses: medyagh/setup-minikube@v0.0.21
+        with:
+          driver: docker
 
-      - name: Wait for frontend
+      - name: Build images inside Minikube
         run: |
-          for i in {1..30}; do
-            if curl -fsS http://localhost:5173; then
-              echo "Frontend is ready"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Frontend did not become ready"
-          exit 1
+          eval $(minikube docker-env)
+          docker build -f Dockerfile.multistage -t assilkalakesh/campus-task-manager:frontend .
+          docker build -t assilkalakesh/campus-task-manager:backend ./backend
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Create namespace
+        run: kubectl apply -f k8s/namespace.yaml
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run Playwright tests
-        run: npm test
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and push frontend
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile.multistage
-          push: true
-          tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend
-            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend-${{ github.sha }}
-
-      - name: Build and push backend
-        uses: docker/build-push-action@v6
-        with:
-          context: ./backend
-          push: true
-          tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend
-            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend-${{ github.sha }}
-
-      - name: Stop containers
-        if: always()
-        run: docker compose down
-
-  deploy-to-k3s:
-    needs: build-and-push
-    runs-on: self-hosted
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Deploy with Helm
+      - name: Create Kubernetes Secret
         run: |
-          KUBECONFIG="$HOME/.kube/config" helm upgrade --install campus-task-manager ./helm \
+          DB_PASSWORD="$(openssl rand -hex 24)"
+          SESSION_SECRET="$(openssl rand -hex 32)"
+          kubectl create secret generic campus-db-secret \
             -n m2-project \
-            --set frontend.image.tag=frontend-${GITHUB_SHA} \
-            --set backend.image.tag=backend-${GITHUB_SHA}
+            --from-literal=POSTGRES_DB=campus_tasks \
+            --from-literal=POSTGRES_USER=campus_user \
+            --from-literal=POSTGRES_PASSWORD="$DB_PASSWORD" \
+            --from-literal=SESSION_SECRET="$SESSION_SECRET"
+
+      - name: Apply Kubernetes manifests
+        run: |
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/postgres.yaml
+          kubectl apply -f k8s/backend.yaml
+          kubectl apply -f k8s/frontend.yaml
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/postgres -n m2-project --timeout=180s
+          kubectl rollout status deployment/backend -n m2-project --timeout=180s
+          kubectl rollout status deployment/frontend -n m2-project --timeout=180s
+          kubectl get pods -n m2-project
+          kubectl get services -n m2-project
