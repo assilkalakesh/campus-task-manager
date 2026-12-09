@@ -4,7 +4,7 @@ metadata:
   name: campus-task-manager-ingress
   namespace: m2-project
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
     - host: campus-task-manager.local
       http:

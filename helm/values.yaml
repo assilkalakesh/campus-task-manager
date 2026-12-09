@@ -1,0 +1,47 @@
+frontend:
+  replicaCount: 1
+  image:
+    repository: assilkalakesh/campus-task-manager
+    tag: frontend
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+
+backend:
+  replicaCount: 1
+  image:
+    repository: assilkalakesh/campus-task-manager
+    tag: backend
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 3000
+  readinessProbe:
+    path: /api/health
+
+postgres:
+  replicaCount: 1
+  image:
+    repository: postgres
+    tag: 18-alpine
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5432
+  persistence:
+    enabled: true
+    existingClaim: postgres-pvc
+    mountPath: /var/lib/postgresql
+
+config:
+  existingConfigMap: campus-app-config
+
+database:
+  existingSecret: campus-db-secret
+  create: false
+
+ingress:
+  enabled: true
+  className: traefik
+  host: campus-task-manager.local
