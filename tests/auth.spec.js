@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByPlaceholder("Enter your password").fill("secret123");
   await page.getByRole("button", { name: "Create Account" }).click();
 
-  // Registration automatically opens the dashboard
+
   await expect(
     page.getByText(`Welcome, ${username}!`)
   ).toBeVisible();
