@@ -22,10 +22,12 @@ jobs:
           for i in {1..30}; do
             if curl -fsS http://localhost:5173; then
               echo "Frontend is ready"
-              break
+              exit 0
             fi
             sleep 2
           done
+          echo "Frontend did not become ready"
+          exit 1
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -53,15 +55,34 @@ jobs:
           context: .
           file: ./Dockerfile.multistage
           push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend
+            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend-${{ github.sha }}
 
       - name: Build and push backend
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend
+            ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend-${{ github.sha }}
 
       - name: Stop containers
         if: always()
         run: docker compose down
+
+  deploy-to-k3s:
+    needs: build-and-push
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy with Helm
+        run: |
+          KUBECONFIG="$HOME/.kube/config" helm upgrade --install campus-task-manager ./helm \
+            -n m2-project \
+            --set frontend.image.tag=frontend-${GITHUB_SHA} \
+            --set backend.image.tag=backend-${GITHUB_SHA}
