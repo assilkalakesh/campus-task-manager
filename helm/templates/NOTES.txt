@@ -1,0 +1,9 @@
+Campus Task Manager has been deployed!
+
+Check application resources:
+  kubectl get pods -n m2-project
+  kubectl get services -n m2-project
+  kubectl get ingress -n m2-project
+
+Ingress hostname:
+  campus-task-manager.local
