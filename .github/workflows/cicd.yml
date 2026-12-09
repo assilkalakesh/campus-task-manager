@@ -1,3 +1,4 @@
+
 name: CI/CD
 
 on:
@@ -8,6 +9,7 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,25 +44,18 @@ jobs:
         run: npm test
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ vars.DOCKERHUB_USERNAME }}" --password-stdin
 
       - name: Build and push frontend
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile.multistage
-          push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:frontend
+        run: |
+          docker build -f Dockerfile.multistage -t assilkalakesh/campus-task-manager:frontend .
+          docker push assilkalakesh/campus-task-manager:frontend
 
       - name: Build and push backend
-        uses: docker/build-push-action@v6
-        with:
-          context: ./backend
-          push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/campus-task-manager:backend
+        run: |
+          docker build -t assilkalakesh/campus-task-manager:backend ./backend
+          docker push assilkalakesh/campus-task-manager:backend
 
       - name: Stop containers
         if: always()
@@ -69,6 +64,7 @@ jobs:
   deploy-to-minikube:
     needs: build-and-push
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
